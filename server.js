@@ -27,6 +27,8 @@ const rooms = {};
 // Helper: Get random questions
 function getRandomQuestions(difficulty, count) {
     const pool = questionsDB[difficulty] || questionsDB['Easy'];
+    if (!pool || pool.length === 0) return null;
+
     // Shuffle and pick
     const shuffled = [...pool].sort(() => 0.5 - Math.random());
     return shuffled.slice(0, count);
@@ -39,11 +41,17 @@ io.on('connection', (socket) => {
     socket.on('createRoom', ({ name, roomId, rounds, difficulty }) => {
         let parsedRounds = parseInt(rounds) || 1;
 
+        const qList = getRandomQuestions(difficulty, parsedRounds);
+        if (!qList) {
+            socket.emit('errorMsg', 'Server Error: Question Database not found or failed to load on Render.');
+            return;
+        }
+
         rooms[roomId] = {
             players: [{ id: socket.id, name, score: 0, totalScore: 0, state: 'Waiting...' }],
             totalRounds: parsedRounds,
             currentRound: 0,
-            questions: getRandomQuestions(difficulty, parsedRounds),
+            questions: qList,
             difficulty: difficulty,
             matchActive: false,
             timeRemaining: 900 // 15 mins
